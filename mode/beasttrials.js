@@ -2,8 +2,9 @@ import { lib, game, ui, get, _status } from "../noname.js";
 import standard from "../card/standard.js";
 import extra from "../card/extra.js";
 import national from "../card/guozhan.js";
-import { difficulties, heroes, nations, nextMove, rewards, stages } from "../trial/content.mjs";
-import { createPile, readBattle, requestKey } from "../trial/trial.mjs";
+import { difficulties, minions, nations, nextMove, rewards, stages } from "../trial/content.mjs";
+import { createPile, readBattle, requestKey, rewardIds, stageOf, teamMax } from "../trial/trial.mjs";
+import { nationalCharacters, nationalCommandCards, nationalSkills, nationalTexts, pveContent, pveGet, pvePlayer, useRosterPortraits } from "./pve-generals.js";
 
 const channel = "beast-trials:";
 
@@ -27,7 +28,7 @@ function publishIntent(boss, last) {
   emit("intent", {
     token: state.run.token,
     move: intentOf(boss),
-    form: boss.storage.btPhase ? "暴怒年兽" : state.stage.name,
+    form: boss.storage.btPhase ? state.stage.secondName : state.stage.name,
     hp: Math.max(0, boss.hp),
     maxHp: boss.maxHp,
     last: state.last ?? "",
@@ -60,22 +61,30 @@ function clearShell(boss) {
 }
 
 async function unleash(boss, move) {
-  const hero = game.me;
+  const state = battleState();
+  const squad = state.squad.filter((player) => player.isIn());
+  if (!squad.length) return "";
+  const leastHp = squad.slice().sort((left, right) => left.hp - right.hp);
+  const weak = leastHp[0];
+  const tank = leastHp.at(-1);
+  const linked = squad.find((player) => player.isLinked());
+  const hand = squad.slice().sort((left, right) => right.countCards("h") - left.countCards("h"))[0];
+  const armor = squad.slice().sort((left, right) => right.countCards("e") - left.countCards("e"))[0];
   switch (move.id) {
     case "cloud":
-      if (!hero.isLinked()) await hero.link(true);
+      for (const player of squad.filter((target) => !target.isLinked()).slice(0, 2)) await player.link(true);
       break;
     case "thunder":
-      if (hero.isLinked()) await normalDamage(hero, boss, move.power, "thunder");
+      if (linked) await normalDamage(linked, boss, move.power, "thunder");
       else await boss.draw(1);
       break;
     case "flames":
-      if (!await useRedCard(hero, "流火将至，弃一张红色手牌避开伤害？")) {
-        await normalDamage(hero, boss, move.power, "fire");
+      if (!await useRedCard(hand, "流火将至，弃一张红色手牌避开伤害？")) {
+        await normalDamage(hand, boss, move.power, "fire");
       }
       break;
     case "pounce":
-      await virtualCard(boss, hero, "sha", move.power);
+      await virtualCard(boss, weak, "sha", move.power);
       break;
     case "shell":
       boss.storage.btShell = true;
@@ -83,7 +92,7 @@ async function unleash(boss, move) {
       break;
     case "tide":
       clearShell(boss);
-      await virtualCard(boss, hero, "shuiyanqijunx");
+      await virtualCard(boss, armor, "shuiyanqijunx");
       break;
     case "night":
     case "roar":
@@ -92,12 +101,51 @@ async function unleash(boss, move) {
         game.log(boss, "被火光压制，招式取消");
         return move.name + "被火伤压制";
       }
-      if (await useRedCard(hero, move.name + "将至，弃一张红色手牌放爆竹？")) {
-        game.log(hero, "放响爆竹，挡下", move.name);
-        return "爆竹挡下" + move.name;
+      for (const target of move.id === "roar" ? squad : [weak]) {
+        if (!target.isIn()) continue;
+        if (await useRedCard(target, move.name + "将至，弃一张红色手牌放爆竹？")) {
+          game.log(target, "放响爆竹，挡下", move.name);
+        } else {
+          await normalDamage(target, boss, move.power);
+        }
       }
-      await normalDamage(hero, boss, move.power);
       break;
+    case "blind":
+      if (hand.countCards("h")) await boss.discardPlayerCard(hand, "h", true);
+      await boss.draw(1);
+      break;
+    case "smash":
+      await normalDamage(tank, boss, move.power);
+      break;
+    case "duel":
+      await virtualCard(boss, weak, "juedou");
+      break;
+    case "rally":
+      for (const target of [boss, ...state.minions.filter((player) => player.isIn())]) await target.draw(1);
+      break;
+    case "sunder":
+      if (armor.countCards("he")) await boss.discardPlayerCard(armor, armor.countCards("e") ? "e" : "h", true);
+      break;
+    case "devour":
+      if (hand.countCards("h")) {
+        await boss.gainPlayerCard(hand, "h", true);
+      } else {
+        await hand.loseHp();
+        if (boss.isDamaged()) await boss.recover();
+      }
+      break;
+    case "assault":
+      await virtualCard(boss, game.players.filter((player) => player !== boss && player.isIn()), "nanman");
+      break;
+    case "inferno":
+      await normalDamage(linked ?? tank, boss, move.power, "fire");
+      break;
+    case "repair": {
+      const wounded = state.minions.find((player) => player.isIn() && player.isDamaged());
+      if (wounded) await wounded.recover();
+      else await boss.draw(1);
+      break;
+    }
     case "preen":
     case "prowl":
     case "sniff":
@@ -161,7 +209,7 @@ const skills = {
     forced: true,
     popup: false,
     filter(event, player) {
-      return !player.storage.btDoused && event.source === game.me && game.hasNature(event, "fire");
+      return !player.storage.btDoused && event.source?.side === true && game.hasNature(event, "fire");
     },
     async content(event, trigger, player) {
       player.storage.btDoused = true;
@@ -180,11 +228,11 @@ const skills = {
       player.storage.btStep = 0;
       player.maxHp = stage.secondHp + Number(difficulties[run.difficulty].stronger);
       player.hp = player.maxHp;
-      player.node.avatar.setBackgroundImage("image/mode/boss/character/boss_nianshou_baonu.jpg");
+      if (stage.secondPortrait) player.node.avatar.setBackgroundImage("image/mode/boss/character/" + stage.secondPortrait + ".jpg");
       player.update();
       if (player.isLinked()) await player.link(false);
-      game.log(player, "进入暴怒");
-      publishIntent(player, "年兽进入暴怒，招式循环重置");
+      game.log(player, "化为", stage.secondName);
+      publishIntent(player, "进入" + stage.secondName + "形态，招式循环重置");
     },
   },
   bt_edge: {
@@ -206,25 +254,97 @@ const skills = {
       if (trigger.num <= 0) trigger.cancel();
     },
   },
+  bt_resolve: {
+    trigger: { player: "phaseDrawBegin2" }, forced: true,
+    filter: (event, player) => !event.numFixed && !player.storage.btResolveUsed,
+    async content(event, trigger, player) {
+      player.storage.btResolveUsed = true;
+      trigger.num += 2;
+    },
+  },
+  bt_scout_attack: {
+    trigger: { player: "phaseUseBegin" }, forced: true,
+    filter: (event, player) => !player.storage.btScoutUsed && battleState().squad.some((target) => target.isIn()),
+    async content(event, trigger, player) {
+      player.storage.btScoutUsed = true;
+      const target = battleState().squad.find((other) => other.isIn() && player.inRange(other));
+      if (target) await virtualCard(player, target, "sha", 1);
+    },
+  },
+  bt_ember_burst: {
+    trigger: { player: "die" }, forced: true, forceDie: true,
+    filter: (event) => event.source?.side === true && event.source.isIn(),
+    async content(event, trigger, player) {
+      await normalDamage(trigger.source, player, 1, "fire");
+    },
+  },
+  bt_ward_shield: {
+    trigger: { global: "damageBegin3" }, forced: true,
+    filter(event, player) {
+      return event.player === battleState().boss && event.num > 0 && player.storage.btWardRound !== (game.roundNumber ?? 0);
+    },
+    async content(event, trigger, player) {
+      player.storage.btWardRound = game.roundNumber ?? 0;
+      if (--trigger.num <= 0) trigger.cancel();
+      publishIntent(battleState().boss, "守阵石替首领挡下 1 点伤害");
+    },
+  },
+  bt_heal_boss: {
+    trigger: { player: "phaseJieshuBegin" }, forced: true,
+    filter: () => battleState().boss.isIn() && battleState().boss.isDamaged(),
+    async content() {
+      await battleState().boss.recover();
+    },
+  },
+  bt_hunter_strike: {
+    trigger: { source: "damageBegin1" }, forced: true, usable: 1,
+    filter: (event) => event.card?.name === "sha" && event.player.side === true && event.player.countCards("h") < 2,
+    async content(event, trigger) {
+      trigger.num++;
+    },
+  },
+  bt_zhuyin_aid: {
+    trigger: { player: "phaseZhunbeiBegin" }, forced: true,
+    filter: () => battleState().boss.isIn() && battleState().boss.countCards("h") < 3,
+    async content() {
+      await battleState().boss.draw(1);
+    },
+  },
+  bt_servant_aid: {
+    trigger: { source: "damageEnd" }, forced: true,
+    filter: (event) => event.card?.name === "sha" && event.player.side === true && battleState().boss.isIn(),
+    async content() {
+      await battleState().boss.draw(1);
+    },
+  },
 };
 
 const translations = {
-  beasttrials: "神兽试炼", zhu: "侠", zhu2: "挑战者", fan: "兽", fan2: "神兽",
+  beasttrials: "神兽试炼", zhu: "锋", zhu2: "先锋", zhong: "中", zhong2: "中坚",
+  nei: "将", nei2: "大将", fan: "兽", fan2: "神兽", minion: "从", minion2: "随从",
   bt_move: "首领招式", bt_move_info: "首领在准备阶段发动面板预告的招式。",
   bt_bossdraw: "神兽", bt_bossdraw_info: "普通难度摸牌阶段至多摸一张，困难难度至多摸两张。",
   bt_shell: "背甲", bt_shell_info: "下一次普通伤害减 1，属性伤害直接破甲。",
   bt_fire: "惧火", bt_fire_info: "挑战者每次造成火焰伤害后，压住下一次夜袭或怒吼。",
   bt_rage: "暴怒", bt_rage_info: "首次阵亡时进入第二形态，恢复体力并更换招式循环。",
   bt_edge: "锋刃", bt_edge_info: rewards.edge.detail, bt_guard: "护符", bt_guard_info: rewards.guard.detail,
+  bt_resolve: rewards.resolve.name, bt_resolve_info: rewards.resolve.detail,
   ...Object.fromEntries(stages.map((stage) => [stage.id, stage.name])),
 };
 
 const enemyCharacters = Object.fromEntries(stages.map((stage) => {
   const skillList = ["bt_move", "bt_bossdraw", "bt_vitals"];
-  if (stage.id === "bt_xuanwu") skillList.push("bt_shell");
-  if (stage.id === "bt_nian") skillList.push("bt_fire", "bt_rage");
+  if (stage.moves.includes("shell")) skillList.push("bt_shell");
+  if (stage.id === "bt_nian") skillList.push("bt_fire");
+  if (stage.secondHp) skillList.push("bt_rage");
   return [stage.id, ["male", "qun", stage.hp, skillList, ["img:image/mode/boss/character/" + stage.portrait + ".jpg"]]];
 }));
+for (const [id, minion] of Object.entries(minions)) {
+  enemyCharacters[id] = ["male", "qun", minion.hp, [minion.skill], ["img:image/mode/boss/character/" + minion.portrait + ".jpg"]];
+  translations[id] = minion.name;
+  translations[minion.skill] = minion.name;
+  translations[minion.skill + "_info"] = minion.detail;
+}
 
 function makeSupply(details) {
   const [suit, number, name, nature] = details;
@@ -233,13 +353,15 @@ function makeSupply(details) {
   return card;
 }
 
-async function applyCarriedGear(player, run, stage) {
-  const supplies = [stage.supply];
-  if (run.carried.includes("pouch")) supplies.push(["heart", 5, "tao"]);
-  if (run.carried.includes("shot")) supplies.push(["spade", 7, "sha", "thunder"]);
-  if (run.carried.includes("refresh")) supplies.push(["heart", 9, "shan"]);
+async function applyCarriedGear(player, carried, chapterSupply) {
+  const gifts = {
+    pouch: ["heart", 5, "tao"], shot: ["spade", 7, "sha", "thunder"], refresh: ["heart", 9, "shan"],
+    chain: ["club", 10, "tiesuo"], spirit: ["heart", 1, "wuxie"],
+  };
+  const supplies = carried.filter((id) => gifts[id]).map((id) => gifts[id]);
+  if (chapterSupply) supplies.push(chapterSupply);
   player.directgain(supplies.map(makeSupply));
-  for (const id of run.carried) {
+  for (const id of carried) {
     if (rewards[id].card) await player.equip(makeSupply(rewards[id].card));
   }
 }
@@ -247,27 +369,36 @@ async function applyCarriedGear(player, run, stage) {
 function checkResult() {
   const state = battleState();
   if (!state || state.settled) return;
-  const won = game.me.isAlive() && state.boss.isDead();
-  if (!won && game.me.isAlive()) return;
+  const alive = state.squad.filter((player) => player.isIn());
+  const won = alive.length > 0 && state.boss.isDead();
+  if (!won && alive.length) {
+    if (game.me.isDead()) game.swapPlayer(alive[0]);
+    return;
+  }
   state.settled = true;
-  emit("result", { token: state.run.token, won });
+  const health = state.squad.map((player, seat) => player.isDead() ? 0 : Math.max(1, Math.min(player.hp, teamMax(state.run, seat))));
+  emit("result", { token: state.run.token, won, health });
   game.over(won);
 }
 
 export const type = "mode";
 export default () => ({
   name: "beasttrials",
-  translate: translations,
-  character: enemyCharacters,
-  skill: skills,
+  translate: { ...nationalTexts, ...translations },
+  character: { ...nationalCharacters, ...enemyCharacters },
+  card: nationalCommandCards,
+  skill: { ...nationalSkills, ...skills },
   get: {
+    ...pveGet,
     rawAttitude(from, to) {
       return from === to || from.side === to.side ? 10 : -10;
     },
   },
   game: { checkResult },
   element: {
+    content: pveContent,
     player: {
+      ...pvePlayer,
       dieAfter() {
         game.checkResult();
       },
@@ -285,50 +416,65 @@ export default () => ({
       if (window.parent === window) location.replace("./shenshou.html");
       return;
     }
-    const stage = stages[run.stage];
+    const stage = stageOf(run);
     const difficulty = difficulties[run.difficulty];
     _status.mode = "normal";
     _status.brawl = { orderedPile: true };
     lib.card.list = createPile(standard.list, extra.list, national.list, run, nations);
 
-    game.prepareArena(2);
-    const player = game.me;
-    const boss = game.players.find((entry) => entry !== player);
-    player.getId();
-    boss.getId();
-    _status.beastTrial = { run, stage, boss, ready: false, settled: false };
-    game.zhu = player;
-    player.init(run.hero);
-    player.side = true;
-    player.identity = "zhu";
-    player.isZhu = true;
-    player.setIdentity("zhu");
-    player.identityShown = true;
-    player.maxHp = heroes[run.hero].hp + Number(run.carried.includes("tonic"));
-    player.hp = player.maxHp;
-    player.update();
-    for (const id of ["edge", "guard"]) {
-      if (run.carried.includes(id)) player.addSkill("bt_" + id);
-    }
+    useRosterPortraits();
+    const carried = run.team.map((id, seat) => rewardIds(run, seat));
+    const positions = [
+      { hero: 0 }, { minion: stage.minions[0] }, { hero: 1 }, { boss: true }, { hero: 2 },
+    ];
+    for (const id of stage.minions.slice(1)) positions.push({ minion: id });
+    game.prepareArena(positions.length);
+    game.zhu = game.me;
+    const opening = new Map();
+    const state = { run, stage, boss: null, squad: [], minions: [], ready: false, settled: false };
+    _status.beastTrial = state;
+    const identities = ["zhu", "zhong", "nei"];
 
-    boss.init(stage.id);
-    boss.side = false;
-    boss.identity = "fan";
-    boss.setIdentity("fan");
-    boss.identityShown = true;
-    boss.maxHp = stage.hp + difficulty.extraHp;
-    boss.hp = boss.maxHp;
-    boss.update();
+    positions.forEach((seat, index) => {
+      const player = game.players[index];
+      const allied = Number.isInteger(seat.hero);
+      const unit = seat.boss ? stage : minions[seat.minion];
+      const id = allied ? run.team[seat.hero] : seat.boss ? stage.id : seat.minion;
+      player.getId();
+      player.init(id);
+      player.side = allied;
+      player.identity = allied ? identities[seat.hero] : seat.boss ? "fan" : "minion";
+      player.isZhu = seat.hero === 0;
+      player.setIdentity(player.identity);
+      player.identityShown = true;
+      if (allied) {
+        state.squad[seat.hero] = player;
+        player.maxHp = teamMax(run, seat.hero);
+        player.hp = run.health[seat.hero];
+        const loot = carried[seat.hero];
+        for (const effect of ["edge", "guard", "resolve"]) {
+          if (loot.includes(effect)) player.addSkill("bt_" + effect);
+        }
+        opening.set(player, difficulty.startingHand + Number(loot.includes("drum")));
+      } else {
+        player.maxHp = unit.hp + (seat.boss ? difficulty.extraHp : Number(run.difficulty === "nightmare"));
+        player.hp = player.maxHp;
+        if (seat.boss) state.boss = player;
+        else state.minions.push(player);
+        opening.set(player, unit.hand + (seat.boss ? difficulty.enemyCards : 0));
+      }
+      player.update();
+    });
 
     lib.init.onfree();
     await event.trigger("gameStart");
-    await game.gameDraw(player, (target) => target === player
-      ? difficulty.startingHand + Number(run.carried.includes("drum"))
-      : stage.hand + difficulty.enemyCards);
-    battleState().ready = true;
+    await game.gameDraw(game.me, (target) => opening.get(target));
+    state.ready = true;
     emit("ready", { token: run.token });
-    publishIntent(boss);
-    await applyCarriedGear(player, run, stage);
-    game.phaseLoop(player);
+    publishIntent(state.boss);
+    for (const [seat, member] of state.squad.entries()) {
+      await applyCarriedGear(member, carried[seat], seat === 0 ? stage.supply : null);
+    }
+    game.phaseLoop(game.me);
   },
 });

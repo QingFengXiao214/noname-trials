@@ -144,6 +144,11 @@ window.noname_package = {
 };
 
 window.noname_package.mode = { shanhetu: "山河图·妖", beasttrials: "神兽试炼" };
-window.noname_package.character = { standard: "标准", refresh: "界限突破" };
+window.noname_package.character = {
+	standard: "标准", shenhua: "神话再临", extra: "神将", refresh: "界限突破",
+	// These packs provide cross-pack skills for the Guozhan roster.
+	yijiang: "一将成名", sp: "SP", yingbian: "应变", tw: "海外",
+	huicui: "璀璨星河", mobile: "移动版", offline: "线下", sp2: "SP2", xianding: "限定",
+};
 window.noname_package.card = { standard: "标准", extra: "军争", guozhan: "国战", yingbian: "应变装备" };
 window.noname_package.play = {};

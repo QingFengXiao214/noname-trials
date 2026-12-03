@@ -21,6 +21,17 @@
 }
 
 * { box-sizing: border-box; }
+.setup-panel { padding: 20px; }
+.opening-setup { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+.opening-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-top: 10px; }
+.opening-grid label { display: grid; gap: 6px; }
+.opening-setup .tool-button { margin-top: 8px; }
+.skill-sockets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.skill-sockets .pill { text-align: center; padding: 4px 3px; }
+.locked-slot { opacity: .5; }
+.build-button { margin-top: 15px; }
+.route-scroll { overflow-x: auto; padding-bottom: 7px; scrollbar-width: thin; }
+.route-scroll .route-grid { grid-template-columns: repeat(var(--legs), minmax(112px, 1fr)); }
 [hidden] { display: none !important; }
 body { min-width: 280px; margin: 0; }
 button, select { font: inherit; }

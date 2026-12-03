@@ -88,6 +88,15 @@ nav button[aria-current] { border-color: var(--accent); }
 }
 .quiet:not(:disabled):hover, .quiet[aria-pressed="true"] { border-color: #c08a69; background: #423234; }
 .save-button { justify-self: end; }
+.region-heading { color: var(--gold); font-size: 14px; font-weight: 550; margin: 16px 0 8px; }
+.trials .stage-list { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.inventory .inventory-hero img { width: 46px; height: 57px; object-fit: cover; }
+.minion-list { display: grid; gap: 7px; margin-top: 16px; }
+.minion-list h3 { color: var(--gold); font-size: 13px; margin: 0; }
+.minion-list > div { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.minion-list img { width: 32px; height: 40px; object-fit: cover; border-radius: 3px; }
+.minion-list small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.35; }
+.reward-panel .select-label { margin: 12px 0; }
 .main { max-width: 1240px; min-height: 75vh; padding: 25px 27px 41px; margin: auto; }
 .footer {
   max-width: 1240px;

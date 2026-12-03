@@ -1,23 +1,21 @@
-export const version = "0.1.0";
+import { portraitOf, roster } from "../roster.mjs";
+import nativeSkills from "./borrowed-skills.mjs";
+import { advancedTactics, expandChapters, extraEnemies, extraEvents, extraItems } from "./expedition.mjs";
 
-export const heroes = [
-  { id: "re_lvbu", name: "界吕布", group: "群", hp: 5, skills: "无双 · 利驭", style: "强攻" },
-  { id: "re_zhaoyun", name: "界赵云", group: "蜀", hp: 4, skills: "龙胆 · 涯角", style: "攻守" },
-  { id: "re_guanyu", name: "界关羽", group: "蜀", hp: 4, skills: "武圣 · 义绝", style: "压制" },
-  { id: "re_guojia", name: "界郭嘉", group: "魏", hp: 3, skills: "天妒 · 遗计", style: "蓄势" },
-  { id: "re_huangyueying", name: "界黄月英", group: "蜀", hp: 3, skills: "集智 · 奇才", style: "锦囊" },
-  { id: "re_ganning", name: "界甘宁", group: "吴", hp: 4, skills: "奇袭 · 奋威", style: "破阵" },
-];
+export const version = "0.2.0";
+export const heroes = roster;
+export const portraitPath = portraitOf;
 
 export const tactics = {
   ready: { name: "筹备", effect: "每场战斗的起始手牌增加一张。" },
   inheritance: { name: "传承", effect: "开局随机获得一个额外技能。", cost: 6, requires: null },
   endure: { name: "卧薪尝胆", effect: "每场首次受到伤害后摸两张牌。", cost: 6, requires: null },
-  hidden: { name: "潜龙", effect: "有空余额外技能槽时，出牌阶段可多使用一张【杀】。", cost: 12, requires: "inheritance" },
+  hidden: { name: "潜龙在渊", effect: "每空出一格已解锁的额外技能槽，出牌阶段可额外使用一张【杀】。", cost: 12, requires: "inheritance" },
   rage: { name: "狂暴", effect: "每场体力首次降至一半或以下后，本场【杀】造成的伤害增加一点。", cost: 12, requires: "endure" },
   strike: { name: "重击技", effect: "每回合首次用【杀】造成伤害后摸一张牌。", cost: 16, requires: "hidden" },
   supply: { name: "蓄锐", effect: "每场首次摸牌阶段额外摸一张牌。", cost: 16, requires: "rage" },
   vitality: { name: "强健", effect: "征程体力上限及当前体力增加一点。" },
+  ...advancedTactics,
 };
 
 export const skills = {
@@ -27,6 +25,7 @@ export const skills = {
   sh_refill: { name: "筹谋", effect: "结束阶段，若你至多有一张手牌，你摸一张牌。" },
   sh_rally: { name: "自若", effect: "准备阶段，若你的体力为一点，你摸一张牌。" },
   sh_reward: { name: "余势", effect: "每回合首次使用锦囊牌后，你摸一张牌。" },
+  ...nativeSkills,
 };
 
 export const items = {
@@ -39,6 +38,7 @@ export const items = {
   tao: { name: "桃", category: "手牌", suit: "heart", number: 5, price: 110, effect: "本趟征程每场战斗开始时额外获得一张【桃】。" },
   huogong: { name: "火攻", category: "手牌", suit: "heart", number: 2, price: 95, effect: "本趟征程每场战斗开始时额外获得一张【火攻】。" },
   wuxie: { name: "无懈可击", category: "手牌", suit: "heart", number: 1, price: 90, effect: "本趟征程每场战斗开始时额外获得一张【无懈可击】。" },
+  ...extraItems,
 };
 
 export const nationalCards = {
@@ -61,11 +61,12 @@ export const enemies = {
   sh_huoling: { name: "火灵", hp: 4, hand: 3, portrait: "boss_huoshenzhurong", skills: ["sh_ambush"] },
   sh_huwei: { name: "狐卫", hp: 3, hand: 2, portrait: "boss_heiwuchang", skills: [] },
   sh_jiuwei: { name: "九尾狐", hp: 7, hand: 4, portrait: "boss_diaochan", skills: ["sh_foxveil", "sh_foxphase"] },
+  ...extraEnemies,
 };
 
 export const ally = { id: "re_huatuo", name: "界华佗" };
 
-export const chapters = [
+export const legacyChapters = [
   {
     name: "山门迷雾",
     description: "山道被雾气截断，先找出盘踞关口的异猫。",
@@ -116,7 +117,9 @@ export const chapters = [
   },
 ];
 
-export const encounters = Object.fromEntries(chapters.flatMap((chapter) =>
+export const chapters = expandChapters(legacyChapters);
+
+export const encounters = Object.fromEntries([...legacyChapters, ...chapters].flatMap((chapter) =>
   chapter.columns.flat().map((encounter) => [encounter.id, encounter])
 ));
 
@@ -152,8 +155,5 @@ export const events = {
       { label: "收下买路钱", effect: "获得 160 铜钱", grant: { coins: 160 } },
     ],
   },
+  ...extraEvents,
 };
-
-export function portraitPath(id) {
-  return "./image/character/" + id + ".jpg";
-}
