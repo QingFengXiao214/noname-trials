@@ -1,0 +1,11 @@
+html {
+  background: #172018 linear-gradient(#14201848, #14201880) fixed;
+  background-image: linear-gradient(#14201848, #14201880), url("../image/background/zhulin_bg.jpg");
+  background-position: center;
+  background-size: cover;
+}
+body { background: transparent; }
+body #window > .background {
+  box-shadow: inset 0 0 14vw #0b120ab0;
+}
+#system .systembutton { min-height: 21px; }

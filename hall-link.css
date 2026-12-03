@@ -1,0 +1,12 @@
+.hall-tools { display: flex; align-items: center; justify-self: end; gap: 8px; }
+.hall-link { display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
+.hall-link:hover { border-color: #c89e72; }
+.hall-link:focus-visible { outline: 2px solid #fedba3; outline-offset: 3px; }
+
+@media (max-width: 690px) {
+  .hall-tools { grid-column: 2; grid-row: 1; }
+  .hall-link { padding-inline: 9px; }
+}
+@media (max-width: 420px) {
+  .top-inner .balance { display: none; }
+}

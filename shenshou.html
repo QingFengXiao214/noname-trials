@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#17191e">
+    <title>神兽试炼</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./trial/style.css">
+    <link rel="stylesheet" href="./hall-link.css">
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <button class="brand" data-page="trial" aria-label="神兽试炼首页">
+          <span class="seal" aria-hidden="true">兽</span>
+          <span>神兽试炼</span>
+        </button>
+        <nav aria-label="游戏菜单">
+          <button data-page="trial">试炼</button>
+          <button data-page="codex">首领图鉴</button>
+          <button data-page="pile">牌库</button>
+        </nav>
+        <div class="hall-tools"><a class="quiet hall-link" href="./">游戏厅</a><button class="quiet save-button" data-action="saves">存档</button></div>
+      </div>
+    </header>
+    <main id="main" class="main"></main>
+    <footer class="footer">
+      <span>无名杀 · 单人挑战</span>
+      <span id="version"></span>
+    </footer>
+    <dialog id="save-dialog" aria-labelledby="save-title">
+      <div class="heading-row"><h2 id="save-title">试炼存档</h2><button class="quiet" data-action="close-saves">关闭</button></div>
+      <p>每关进度和已选奖励会自动保存。在这里可以把存档带到另一台设备。</p>
+      <div class="button-row">
+        <button class="button primary" data-action="export">导出存档</button>
+        <button class="button secondary" data-action="import">导入存档</button>
+      </div>
+      <input id="save-file" type="file" accept=".json,application/json" hidden>
+    </dialog>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="battle" class="battle-screen" aria-label="神兽牌局" hidden>
+      <header class="battle-bar">
+        <div class="battle-subject"><strong id="battle-name"></strong><span id="boss-hp"></span></div>
+        <div class="battle-actions">
+          <button class="quiet" data-action="return">返回试炼</button>
+          <button class="quiet" id="forfeit" data-action="forfeit">认输</button>
+        </div>
+        <div id="intent" class="intent" aria-live="polite">
+          <span id="next-label"></span>
+          <strong id="next-move">正在布置牌局…</strong>
+          <span id="next-effect"></span>
+          <small id="last-move"></small>
+        </div>
+      </header>
+      <div id="battle-body" class="battle-body"></div>
+    </section>
+    <noscript>请开启 JavaScript 后进入试炼。</noscript>
+    <script type="module" src="./trial/app.mjs"></script>
+  </body>
+</html>

@@ -1,0 +1,9 @@
+html {
+  background-color: #1b1a20;
+  background-image: linear-gradient(#17162192, #1c181bad), url("./cover.webp");
+  background-position: center 39%;
+  background-size: cover;
+}
+body { background: transparent; }
+body #window > .background { box-shadow: inset 0 0 10vw #160f13b0; }
+#system .systembutton { min-height: 21px; }

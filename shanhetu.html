@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#151916">
+    <title>山河图 · 妖</title>
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./shanhetu/style.css">
+    <link rel="stylesheet" href="./hall-link.css">
+  </head>
+  <body>
+    <header class="top">
+      <div class="top-inner">
+        <button class="brand" data-page="campaign" aria-label="山河图征程">
+          <span class="brand-seal" aria-hidden="true">山</span>
+          <span>山河图<span class="brand-season"> · 妖</span></span>
+        </button>
+        <nav aria-label="游戏菜单">
+          <button data-page="campaign">征程</button>
+          <button data-page="tactics">战法</button>
+          <button data-page="pile">牌库</button>
+        </nav>
+        <div class="tools">
+          <span class="balance"><span aria-hidden="true">▤</span> 图册 <strong id="books">0</strong></span>
+          <a class="tool-button hall-link" href="./">游戏厅</a>
+          <button class="tool-button" data-action="saves">存档</button>
+        </div>
+      </div>
+    </header>
+    <main id="app" class="main" aria-live="off"></main>
+    <footer class="footer">
+      <span>无名杀 · 单人玩法</span>
+      <span id="edition"></span>
+    </footer>
+    <dialog id="save-dialog" aria-labelledby="save-title">
+      <div class="dialog-head">
+        <h2 id="save-title">征程存档</h2>
+        <button class="tool-button" data-action="close-saves">关闭</button>
+      </div>
+      <p>每次选择和结算都会保存。你可以导出存档，再到另一台设备导入。</p>
+      <div class="button-row">
+        <button class="button primary" data-action="export">导出存档</button>
+        <button class="button secondary" data-action="select-file">导入存档</button>
+      </div>
+      <input id="save-file" type="file" accept=".json,application/json" hidden>
+    </dialog>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="battle" class="battle-screen" aria-label="山河图牌局" hidden>
+      <div class="battle-bar">
+        <strong id="battle-name"></strong>
+        <span id="battle-status" role="status"></span>
+        <div class="battle-controls">
+          <button class="tool-button" data-action="back-from-battle">返回地图</button>
+          <button class="tool-button" id="forfeit" data-action="forfeit">认输</button>
+        </div>
+      </div>
+      <div id="battle-content" class="battle-content"></div>
+    </section>
+    <noscript>请开启 JavaScript 后进入山河图。</noscript>
+    <script type="module" src="./shanhetu/app.mjs"></script>
+  </body>
+</html>
